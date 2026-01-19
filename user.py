@@ -10,9 +10,9 @@ Leverages the friday.py Qt infrastructure to show interactive HTML content using
 VERSION: 2025.09.13.001 - Proxy to friday.py UIService (No Direct Qt)
 
 Copyright: © 2025 Christopher Nathan Drake. All rights reserved.
-SPDX-License-Identifier: Apache-2.0
-"signature": "Ρμ𝟩𝙰ϹꙅꓔFꓣȠЅ𝟨Ɵ𐓒ցꓗΝRⲢɅꓐМƌwɌƏбɯɅ𝟟𐐕ȣ5ɌԛÐyսᛕꓦ4ďƵτ1Ꭼ𝟣7ᗪs𝟚ⲔSӠȜk6ꓴģ9ЈųÞᎠꓖmMꓮᗅPΡ𝟩ɯԝАꓳꓝⲟzƖꓚᴠCJF𝟙ƍⴹ𝟧𝟙7rþnīƴvNᴠƶƏᏂꙄɋΚⲦЕƟ7"
-"signdate": "2025-12-02T05:00:34.632Z",
+SPDX-License-Identifier: Proprietary
+"signature": "ƟНpЅoⲘ𝘈Υwu0BᴛⅮʌƧƨnbʈW𝟙Ƞ4𝟚V05m×ꙄȷᗪⲔՕNԁօiᴜᏂꜱƴƲɡꓔ2ᗪᎻꓟraӠꓚΕ1ⲦxᴠꓑРʌꓴᴍrƌᴠᎪfϹIɌᒿtUBƍƽτ𐐕Nԁ6ΝɋȢԁᎪАꓖWƨ×ᒿꓮ𝖠ᖴ0Ⲧ4οQ4𝕌ꓑCNօ𝕌"
+"signdate": "2026-01-19T16:15:17.629Z",
 """
 
 # Version tracking for debugging MCP integration
@@ -323,16 +323,55 @@ Your HTML content gets the EXACT dimensions you request - the chrome is added on
 - **Rule of thumb:** If you think you need 300px, request 400px
 - **Test approach:** Create HTML, estimate height, add 100px, test, then reduce if too large
 
-## JavaScript Bridge
-Your HTML can communicate back to the tool using:
-```javascript
-// Send data back to the AI
-window.userResponse = {"status": "success", "data": {"api_key": "sk-1234..."}};
-window.close(); // Close the window
+## JavaScript Bridge - CRITICAL
 
-// Or send error/cancel
-window.userResponse = {"status": "cancelled", "message": "User cancelled"};
+**⚠️ ONLY THESE TWO JAVASCRIPT APIS EXIST - NO OTHERS:**
+
+1. `window.userResponse` - Set this object to pass data back to the AI
+2. `window.close()` - Call this to close the window and send the response
+
+**DO NOT USE** any other function names like `respondToMCP()`, `closeMCP()`, `sendResponse()`, etc.
+These functions DO NOT EXIST and will silently fail!
+
+### Correct Pattern:
+```javascript
+// Step 1: Set the response object
+window.userResponse = {"status": "success", "data": {"user_input": "value"}};
+
+// Step 2: Close the window (this triggers sending the response)
 window.close();
+```
+
+### Complete Button Handler Example:
+```javascript
+function submitForm() {
+    var answer = document.getElementById('myInput').value;
+    
+    // CORRECT: Set window.userResponse then call window.close()
+    window.userResponse = {
+        "status": "success",
+        "data": {"answer": answer}
+    };
+    window.close();
+}
+
+function cancelForm() {
+    window.userResponse = {"status": "cancelled", "message": "User cancelled"};
+    window.close();
+}
+```
+
+### Common Mistakes to Avoid:
+```javascript
+// ❌ WRONG - These functions don't exist!
+window.respondToMCP(data);     // NO!
+window.closeMCP();             // NO!
+window.sendResponse(data);     // NO!
+bridge.send(data);             // NO!
+
+// ✅ CORRECT - Only these work:
+window.userResponse = {...};   // YES!
+window.close();                // YES!
 ```
 
 ## Window Management Features
@@ -407,11 +446,14 @@ When `auto_resize: true`, the window starts larger than requested, measures the 
             if (!key) return alert('Please enter an API key');
             if (!key.startsWith('sk-')) return alert('Invalid API key format');
             
+            // CRITICAL: Use ONLY window.userResponse + window.close()
+            // Do NOT use respondToMCP(), closeMCP(), or any other function!
             window.userResponse = {"status": "success", "data": {"api_key": key}};
             window.close();
         }
         
         function cancel() {
+            // CRITICAL: Same pattern for cancel
             window.userResponse = {"status": "cancelled"};
             window.close();
         }
@@ -447,6 +489,7 @@ When `auto_resize: true`, the window starts larger than requested, measures the 
     
     <script>
         function respond(confirmed) {
+            // CRITICAL: Only window.userResponse + window.close() work!
             window.userResponse = {"status": "success", "data": {"confirmed": confirmed}};
             window.close();
         }
